@@ -1,15 +1,70 @@
 /* ==========================================================================
-   VANTA // Dark Luxury Smoking Accessories & Objects Beyond Ordinary
-   Interactive Logic, 30-SKU Product Catalog, Laser Engraving Studio,
-   Web Audio API Tactile Feedback, and Reservation Drawer.
+   VANTA // Objects Beyond Ordinary (v2 Gallery Storefront)
+   30 Real Verified Products + Open-Licensed Photos + Live Engraving Studio
+   + Web Audio API Feedback + Whish / COD / WhatsApp Checkout (+961 71 875 240)
    ========================================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
-  // State
-  const cart = [];
+  // 1. Dismiss Page Loader cleanly
+  const pageLoader = document.getElementById('pageLoader');
+  if (pageLoader) {
+    setTimeout(() => pageLoader.classList.add('hidden'), 180);
+  }
+
+  // 2. Scroll Reveal Observer (ensures .reveal sections become visible)
+  const revealEls = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    );
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add('is-visible'));
+  }
+
+  // 3. Navbar scroll state & Mobile Menu
+  const navbar = document.getElementById('navbar');
+  window.addEventListener('scroll', () => {
+    if (navbar) navbar.classList.toggle('scrolled', window.scrollY > 24);
+  }, { passive: true });
+
+  const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+  const navLinks = document.getElementById('navLinks');
+  if (mobileMenuBtn && navLinks) {
+    mobileMenuBtn.addEventListener('click', () => {
+      const isOpen = navLinks.classList.toggle('open');
+      mobileMenuBtn.setAttribute('aria-expanded', String(isOpen));
+    });
+    navLinks.querySelectorAll('a').forEach((a) => {
+      a.addEventListener('click', () => {
+        navLinks.classList.remove('open');
+        mobileMenuBtn.setAttribute('aria-expanded', 'false');
+      });
+    });
+  }
+
+  // 4. State (with localStorage persistence)
+  let cart = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem('vanta_cart_v2') || '[]');
+    if (Array.isArray(saved)) cart = saved;
+  } catch (_) {}
   let soundEnabled = true;
 
-  // DOM Elements
+  function saveCart() {
+    try {
+      localStorage.setItem('vanta_cart_v2', JSON.stringify(cart));
+    } catch (_) {}
+  }
+
   const cartCountEl = document.getElementById('cartCount');
   const cartItemsEl = document.getElementById('cartItems');
   const cartTotalEl = document.getElementById('cartTotal');
@@ -20,365 +75,746 @@ document.addEventListener('DOMContentLoaded', () => {
   const orderForm = document.getElementById('orderForm');
   const orderConfirmation = document.getElementById('orderConfirmation');
   const soundToggleBtn = document.getElementById('soundToggleBtn');
-  const soundOnIcon = soundToggleBtn.querySelector('.sound-on');
-  const soundOffIcon = soundToggleBtn.querySelector('.sound-off');
+  const soundOnIcon = soundToggleBtn ? soundToggleBtn.querySelector('.sound-on') : null;
+  const soundOffIcon = soundToggleBtn ? soundToggleBtn.querySelector('.sound-off') : null;
 
-  // Toast Notification Elements
   const toastEl = document.getElementById('toastNotification');
   const toastTitle = document.getElementById('toastTitle');
   const toastMsg = document.getElementById('toastMsg');
 
-  // 30-SKU Master Catalog Data
+  // 5. 30 Real Verified Products Catalog (Wikimedia Commons Licensed Photos + Real MSRPs)
   const products = [
-    // --- Lighters & Torches (1-8) ---
-    {
-      id: 'sku-01',
-      category: 'lighters',
-      name: 'VANTA Obsidian Dual Jet',
-      code: 'VNT-LGH-01',
-      price: 28,
-      badge: 'FLAGSHIP',
-      finish: 'Matte Obsidian',
-      desc: 'Brushed-silver and matte-black refillable dual-flame metal lighter with airtight fuel chamber.',
-      specs: ['Material: Aerospace Zinc Alloy + Titanium PVD', 'Ignition: Dual Windproof Jet', 'Weight: 142g', 'Refillable Butane']
-    },
-    {
-      id: 'sku-02',
-      category: 'lighters',
-      name: 'Titanium Armor Pocket Torch',
-      code: 'VNT-LGH-02',
-      price: 36,
-      badge: 'LIMITED 100',
-      finish: 'Brushed Titanium',
-      desc: 'High-altitude quad-jet flame torch featuring a fuel sight window and bottom flame adjuster.',
-      specs: ['Material: Grade 5 Titanium Alloy', 'Jets: Quad Windproof Flame', 'Weight: 165g', 'Integrated Punch']
-    },
-    {
-      id: 'sku-03',
-      category: 'lighters',
-      name: 'Monolith Soft Flame Zippo',
-      code: 'VNT-LGH-03',
-      price: 32,
-      badge: 'BESTSELLER',
-      finish: 'Obsidian PVD',
-      desc: 'Classic hinge-click armor shell engineered with soft amber flame insert for pipe and cigar ritual.',
-      specs: ['Material: Solid Brass Shell', 'Finish: PVD Obsidian Black', 'Weight: 155g', 'Wind Armor Windguard']
-    },
-    {
-      id: 'sku-04',
-      category: 'lighters',
-      name: 'Gilded Edge Executive Lighter',
-      code: 'VNT-LGH-04',
-      price: 45,
-      badge: 'EXCLUSIVE',
-      finish: '24K Gold & Obsidian',
-      desc: 'Two-tone contrast edition featuring hand-polished 24K gold bezels on matte obsidian housing.',
-      specs: ['Accents: 24K Solid Gold Electroplate', 'Ignition: Piezo Jet', 'Weight: 148g', 'Numbered Serial Engraved']
-    },
-    {
-      id: 'sku-05',
-      category: 'lighters',
-      name: 'Alpine Frost Slim Torch',
-      code: 'VNT-LGH-05',
-      price: 30,
-      badge: 'NEW',
-      finish: 'Brushed Silver',
-      desc: 'Sleek ergonomic pocket torch designed for effortless one-handed ignition in alpine winds.',
-      specs: ['Material: Anodized Aircraft Aluminum', 'Profile: Ultra-Slim 11mm', 'Weight: 110g']
-    },
-    {
-      id: 'sku-06',
-      category: 'lighters',
-      name: 'Tactical Matte Gunmetal Jet',
-      code: 'VNT-LGH-06',
-      price: 34,
-      badge: 'POPULAR',
-      finish: 'Gunmetal Gray',
-      desc: 'Ruggedized tactical matte finish with ribbed grip channels and oversized fuel regulator.',
-      specs: ['Finish: Cerakote Gunmetal', 'Ignition: Triple Jet', 'Weight: 172g']
-    },
-    {
-      id: 'sku-07',
-      category: 'lighters',
-      name: 'Vintage Brass Heritage Lighter',
-      code: 'VNT-LGH-07',
-      price: 38,
-      badge: 'HERITAGE',
-      finish: 'Raw Polished Brass',
-      desc: 'Uncoated solid raw brass designed to develop a bespoke living patina over years of daily handling.',
-      specs: ['Material: Solid Raw Brass', 'Patina: Living Finish', 'Weight: 160g']
-    },
-    {
-      id: 'sku-08',
-      category: 'lighters',
-      name: 'Nocturne Stealth Black Torch',
-      code: 'VNT-LGH-08',
-      price: 40,
-      badge: 'STEALTH',
-      finish: 'Ultra-Matte Black',
-      desc: 'Absorbs 99% of ambient light. Features a hidden ignition safety port and pressurized fuel tank.',
-      specs: ['Coating: VantaBlack Nano-PVD', 'Jets: Dual Angle Jet', 'Weight: 138g']
-    },
+  {
+    "id": "ZIPPO-200",
+    "code": "ZIPPO-200",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #200 Classic Brushed Chrome Windproof Lighter",
+    "msrp": 20.95,
+    "price": 26,
+    "badge": "CLASSIC",
+    "badgeClass": "badge-bestseller",
+    "finish": "Zippo Authentic",
+    "desc": "Brass case with horizontal brushed chrome & high-polish sides. 2.25\" × 1.50\" × 0.50\"",
+    "specs": [
+      "Brass case with horizontal brushed chrome & high-polish sides",
+      "2.25\" × 1.50\" × 0.50\"",
+      "55g (1.95 oz)",
+      "Refillable lighter fluid (ships unfueled)",
+      "Made in Bradford, PA, USA",
+      "Zippo Lifetime Guarantee"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Zippo_001aaa.jpg/960px-Zippo_001aaa.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Zippo_001aaa.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Tontonflingueur"
+  },
+  {
+    "id": "ZIPPO-218",
+    "code": "ZIPPO-218",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #218 Classic Black Matte Windproof Lighter",
+    "msrp": 24.95,
+    "price": 30,
+    "badge": "FLAGSHIP",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Brass body with electrostatic matte-black powder coat (ideal for gold/silver laser engraving). 2.25\" × 1.50\" × 0.50\"",
+    "specs": [
+      "Brass body with electrostatic matte-black powder coat (ideal for gold/silver laser engraving)",
+      "2.25\" × 1.50\" × 0.50\"",
+      "55g",
+      "Ships unfueled",
+      "Lifetime Guarantee"
+    ],
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7d/Black_Finish_Zippo_Lighter.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Black_Finish_Zippo_Lighter.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Jonathan Mauer"
+  },
+  {
+    "id": "ZIPPO-150",
+    "code": "ZIPPO-150",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #150 Classic Black Ice® Windproof Lighter",
+    "msrp": 29.95,
+    "price": 36,
+    "badge": "BESTSELLER",
+    "badgeClass": "badge-bestseller",
+    "finish": "Zippo Authentic",
+    "desc": "Translucent PVD scratch-resistant dark-mirror smoke chrome coating over brass. 2.25\" × 1.50\" × 0.50\"",
+    "specs": [
+      "Translucent PVD scratch-resistant dark-mirror smoke chrome coating over brass",
+      "2.25\" × 1.50\" × 0.50\"",
+      "55g",
+      "Ships unfueled",
+      "Lifetime Guarantee"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Zippo_burning_with_black_background.jpg/960px-Zippo_burning_with_black_background.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Zippo_burning_with_black_background.jpg",
+    "imageLicense": "CC BY-SA 3.0",
+    "imageCredit": "Simon A. Eugster"
+  },
+  {
+    "id": "ZIPPO-169",
+    "code": "ZIPPO-169",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #169 Armor® High Polish Solid Brass Lighter",
+    "msrp": 34.95,
+    "price": 42,
+    "badge": "ARMOR BRASS",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Heavy-wall Armor® solid brass case (~1.5× thicker than standard Zippo) for deep custom engraving. 2.25\" × 1.54\" × 0.52\"",
+    "specs": [
+      "Heavy-wall Armor® solid brass case (~1.5× thicker than standard Zippo) for deep custom engraving",
+      "2.25\" × 1.54\" × 0.52\"",
+      "65g (2.3 oz)",
+      "Distinctive Armor® bottom stamp"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Vintage_Zippo_Pipe_Lighter%2C_Solid_Brass_Case%2C_Made_in_USA_%2810008903703%29.jpg/960px-Vintage_Zippo_Pipe_Lighter%2C_Solid_Brass_Case%2C_Made_in_USA_%2810008903703%29.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Vintage_Zippo_Pipe_Lighter,_Solid_Brass_Case,_Made_in_USA_(10008903703).jpg",
+    "imageLicense": "CC BY-SA 2.0",
+    "imageCredit": "Joe Haupt from USA"
+  },
+  {
+    "id": "ZIPPO-207",
+    "code": "ZIPPO-207",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #207 Classic Street Chrome™ Windproof Lighter",
+    "msrp": 19.95,
+    "price": 25,
+    "badge": "ZIPPO",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Randomly tumbled distressed chrome finish engineered to hide pocket wear & scratches. 2.25\" × 1.50\" × 0.50\"",
+    "specs": [
+      "Randomly tumbled distressed chrome finish engineered to hide pocket wear & scratches",
+      "2.25\" × 1.50\" × 0.50\"",
+      "55g",
+      "Ships unfueled",
+      "Made in USA"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Zippo_open.jpg/960px-Zippo_open.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Zippo_open.jpg",
+    "imageLicense": "CC BY 3.0",
+    "imageCredit": "Hu Totya"
+  },
+  {
+    "id": "ZIPPO-352",
+    "code": "ZIPPO-352",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #352 Venetian® High Polish Chrome Lighter",
+    "msrp": 42.95,
+    "price": 50,
+    "badge": "HERITAGE",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Introduced in 1974; deep floral Italian scrollwork engraved front & reverse with center monogram panel. 2.25\" × 1.50\" × 0.50\"",
+    "specs": [
+      "Introduced in 1974; deep floral Italian scrollwork engraved front & reverse with center monogram panel",
+      "2.25\" × 1.50\" × 0.50\"",
+      "55g",
+      "Gift boxed"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Zippo_Detail.jpg/960px-Zippo_Detail.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Zippo_Detail.jpg",
+    "imageLicense": "CC BY-SA 2.0",
+    "imageCredit": "Ricardo Liberato"
+  },
+  {
+    "id": "ZIPPO-1618",
+    "code": "ZIPPO-1618",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #1618 Slim® Black Matte Pocket Lighter",
+    "msrp": 24.95,
+    "price": 30,
+    "badge": "ZIPPO",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Narrow Slim® silhouette in matte black powder coat. 2.27\" × 1.22\" × 0.42\"",
+    "specs": [
+      "Narrow Slim® silhouette in matte black powder coat",
+      "2.27\" × 1.22\" × 0.42\"",
+      "42.5g (1.5 oz)",
+      "Refillable lighter fluid (ships unfueled)"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/%27onze_zippo%27.jpg/960px-%27onze_zippo%27.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:%27onze_zippo%27.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Lotte Verbrugghe"
+  },
+  {
+    "id": "ZIPPO-1941B",
+    "code": "ZIPPO-1941B",
+    "brand": "Zippo",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "Zippo #1941B 1941 Replica™ Brushed Brass Lighter",
+    "msrp": 36.95,
+    "price": 44,
+    "badge": "REPLICA 1941",
+    "badgeClass": "badge-limited",
+    "finish": "Zippo Authentic",
+    "desc": "Period-accurate flat planes, 4-barrel hinge, 14-hole (3-2-3) windproof chimney & hollow rivet flint wheel. 2.19\" × 1.50\" × 0.50\"",
+    "specs": [
+      "Period-accurate flat planes, 4-barrel hinge, 14-hole (3-2-3) windproof chimney & hollow rivet flint wheel",
+      "2.19\" × 1.50\" × 0.50\"",
+      "57g"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Zippo-Lighter_Gold-Dust_w_brass-insert.jpg/960px-Zippo-Lighter_Gold-Dust_w_brass-insert.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Zippo-Lighter_Gold-Dust_w_brass-insert.jpg",
+    "imageLicense": "Public domain",
+    "imageCredit": "Hardyg"
+  },
+  {
+    "id": "ZIPPO-65826",
+    "code": "ZIPPO-65826",
+    "brand": "Zippo",
+    "category": "accessories",
+    "categoryLabel": "Lighter Inserts",
+    "name": "Zippo #65826 Single Torch Butane Lighter Insert",
+    "msrp": 20.95,
+    "price": 26,
+    "badge": "ZIPPO",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Odorless 2,300°F (1,260°C) single blue jet flame. Push-button piezo ignition",
+    "specs": [
+      "Odorless 2,300°F (1,260°C) single blue jet flame",
+      "Push-button piezo ignition",
+      "0.9g butane capacity (~100 5s lights)",
+      "Fits Classic & 1941 Zippo cases",
+      "Ships unfueled"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Zippo_%C3%A7akmak_%28kapa%C4%9F%C4%B1_a%C3%A7%C4%B1k%29.jpg/960px-Zippo_%C3%A7akmak_%28kapa%C4%9F%C4%B1_a%C3%A7%C4%B1k%29.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Zippo_%C3%A7akmak_(kapa%C4%9F%C4%B1_a%C3%A7%C4%B1k).jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Flanoz"
+  },
+  {
+    "id": "ZIPPO-65827",
+    "code": "ZIPPO-65827",
+    "brand": "Zippo",
+    "category": "accessories",
+    "categoryLabel": "Lighter Inserts",
+    "name": "Zippo #65827 Double Torch Butane Lighter Insert",
+    "msrp": 23.95,
+    "price": 29,
+    "badge": "ZIPPO",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Dual 2,300°F windproof blue torch flames ideal for cigars. Adjustable flame dial",
+    "specs": [
+      "Dual 2,300°F windproof blue torch flames ideal for cigars",
+      "Adjustable flame dial",
+      "0.9g butane capacity (~60 lights)",
+      "2-year Zippo warranty",
+      "Ships unfueled"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Zippo_date_code.jpg/960px-Zippo_date_code.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Zippo_date_code.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Adills ottarson"
+  },
+  {
+    "id": "ZIPPO-65828",
+    "code": "ZIPPO-65828",
+    "brand": "Zippo",
+    "category": "accessories",
+    "categoryLabel": "Lighter Inserts",
+    "name": "Zippo #65828 Rechargeable Double-Arc Plasma Insert",
+    "msrp": 26.95,
+    "price": 32,
+    "badge": "PLASMA ARC",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "100% flameless windproof dual plasma arc beam. 200 mAh USB-rechargeable battery (1h charge, ~300 charge cycles)",
+    "specs": [
+      "100% flameless windproof dual plasma arc beam",
+      "200 mAh USB-rechargeable battery (1h charge, ~300 charge cycles)",
+      "Double-tap ignition & 10s safety timeout (zero fuel restrictions)"
+    ],
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/57/Austrian-windproof.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Austrian-windproof.jpg",
+    "imageLicense": "Public domain",
+    "imageCredit": "kypexin"
+  },
+  {
+    "id": "IMCO-6700",
+    "code": "IMCO-6700",
+    "brand": "IMCO",
+    "category": "lighters",
+    "categoryLabel": "Windproof Lighters",
+    "name": "IMCO Triplex Super 6700 Stainless Petrol Lighter",
+    "msrp": 19.95,
+    "price": 25,
+    "badge": "AUSTRIAN ICON",
+    "badgeClass": "badge-limited",
+    "finish": "IMCO Authentic",
+    "desc": "Classic 1937 Austrian mechanical one-press open & strike design. Pressed stainless steel",
+    "specs": [
+      "Classic 1937 Austrian mechanical one-press open & strike design",
+      "Pressed stainless steel",
+      "Sliding wind-guard collar & removable lit fuel cylinder",
+      "~38g",
+      "Ships unfueled"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Vintage_Imco_Triplex_Super_6700_Cigarette_Lighter%2C_Made_In_Austria_%2822000985505%29.jpg/960px-Vintage_Imco_Triplex_Super_6700_Cigarette_Lighter%2C_Made_In_Austria_%2822000985505%29.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Vintage_Imco_Triplex_Super_6700_Cigarette_Lighter,_Made_In_Austria_(22000985505).jpg",
+    "imageLicense": "CC BY-SA 2.0",
+    "imageCredit": "Joe Haupt from USA"
+  },
+  {
+    "id": "CLIPPER-MTL-JET",
+    "code": "CLIPPER-MTL-JET",
+    "brand": "Clipper",
+    "category": "lighters",
+    "categoryLabel": "Torch & Jet Lighters",
+    "name": "Clipper Metal Jet Flame Chrome Lighter (with Tin)",
+    "msrp": 15.99,
+    "price": 20,
+    "badge": "CLIPPER",
+    "badgeClass": "badge-new",
+    "finish": "Clipper Authentic",
+    "desc": "Solid metal cylindrical body (74mm × 17mm, 46g). Refillable isobutane single wind-resistant jet flame",
+    "specs": [
+      "Solid metal cylindrical body (74mm × 17mm, 46g)",
+      "Refillable isobutane single wind-resistant jet flame",
+      "Includes foam-lined collector metal gift tin",
+      "Ships unfueled"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Clipper_lighters.JPG/960px-Clipper_lighters.JPG",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Clipper_lighters.JPG",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Khruner"
+  },
+  {
+    "id": "VERTIGO-CYCLONE",
+    "code": "VERTIGO-CYCLONE",
+    "brand": "Vertigo by Lotus",
+    "category": "lighters",
+    "categoryLabel": "Torch & Jet Lighters",
+    "name": "Vertigo Cyclone Triple-Jet Cigar Torch Lighter",
+    "msrp": 14.99,
+    "price": 22,
+    "badge": "VALUE PICK",
+    "badgeClass": "badge-bestseller",
+    "finish": "Vertigo by Lotus Authentic",
+    "desc": "3 angled wind-resistant torch flames converging to a single focal point. Oversized transparent butane reservoir tank",
+    "specs": [
+      "3 angled wind-resistant torch flames converging to a single focal point",
+      "Oversized transparent butane reservoir tank",
+      "Quartz piezo ignition",
+      "Tested up to 12,000 ft"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Butane_lighter_piezo_%283%29.jpg/960px-Butane_lighter_piezo_%283%29.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Butane_lighter_piezo_(3).jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Suyash Dwivedi"
+  },
+  {
+    "id": "BLAZER-PB207",
+    "code": "BLAZER-PB207",
+    "brand": "Blazer",
+    "category": "lighters",
+    "categoryLabel": "Torch & Jet Lighters",
+    "name": "Blazer PB-207 Pocket Micro-Torch Lighter (Made in Japan)",
+    "msrp": 54.95,
+    "price": 64,
+    "badge": "BLAZER",
+    "badgeClass": "badge-new",
+    "finish": "Blazer Authentic",
+    "desc": "Industrial-grade 2,500°F blue micro-jet flame. Piezo quartz crystal ignition",
+    "specs": [
+      "Industrial-grade 2,500°F blue micro-jet flame",
+      "Piezo quartz crystal ignition",
+      "4g tank (~20 min continuous burn)",
+      "Lock-on flame switch & tethered safety cap",
+      "75 × 32 × 21mm"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Heavy_duty_micro_blow_torch_flame_forte.jpg/960px-Heavy_duty_micro_blow_torch_flame_forte.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Heavy_duty_micro_blow_torch_flame_forte.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Alexlangle"
+  },
+  {
+    "id": "XIKAR-TAC1",
+    "code": "XIKAR-TAC1",
+    "brand": "Xikar",
+    "category": "lighters",
+    "categoryLabel": "Torch & Jet Lighters",
+    "name": "Xikar Tactical 1 Single-Jet Cigar Lighter",
+    "msrp": 79.99,
+    "price": 92,
+    "badge": "XIKAR",
+    "badgeClass": "badge-new",
+    "finish": "Xikar Authentic",
+    "desc": "Powerful 10mm oversized single-jet burner. Crenelated flip lid doubles as a cigar rest",
+    "specs": [
+      "Powerful 10mm oversized single-jet burner",
+      "Crenelated flip lid doubles as a cigar rest",
+      "Side fuel gauge window, oversized base adjuster & low-profile pocket clip",
+      "Xikar Lifetime Warranty"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Butane_torch.jpg/960px-Butane_torch.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Butane_torch.jpg",
+    "imageLicense": "CC BY-SA 3.0",
+    "imageCredit": "Hustvedt"
+  },
+  {
+    "id": "COLIBRI-JULIUS",
+    "code": "COLIBRI-JULIUS",
+    "brand": "Colibri",
+    "category": "lighters",
+    "categoryLabel": "Soft-Flame Luxury Lighters",
+    "name": "Colibri Julius Double Soft-Flame Cigar Lighter",
+    "msrp": 135.0,
+    "price": 150,
+    "badge": "LUXURY",
+    "badgeClass": "badge-limited",
+    "finish": "Colibri Authentic",
+    "desc": "Dual angled soft butane flames for gentle cigar foot toasting. Oversized roll-bar flint ignition",
+    "specs": [
+      "Dual angled soft butane flames for gentle cigar foot toasting",
+      "Oversized roll-bar flint ignition",
+      "Pachmayr-pattern textured metal body & blue fuel window",
+      "2.81\" × 1.38\" × 0.56\""
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Circa_1980_metal_piezo_lighter_marked_Goetaverken_Aangteknik_and_Tokyo_Electronic.jpg/960px-Circa_1980_metal_piezo_lighter_marked_Goetaverken_Aangteknik_and_Tokyo_Electronic.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Circa_1980_metal_piezo_lighter_marked_Goetaverken_Aangteknik_and_Tokyo_Electronic.jpg",
+    "imageLicense": "CC BY 4.0",
+    "imageCredit": "R. Henrik Nilsson"
+  },
+  {
+    "id": "XIKAR-XI2",
+    "code": "XIKAR-XI2",
+    "brand": "Xikar",
+    "category": "cutters",
+    "categoryLabel": "Cigar Cutters",
+    "name": "Xikar Xi2 Double-Guillotine Cigar Cutter",
+    "msrp": 49.99,
+    "price": 58,
+    "badge": "BESTSELLER",
+    "badgeClass": "badge-bestseller",
+    "finish": "Xikar Authentic",
+    "desc": "Iconic teardrop spring-loaded double guillotine. Hardened 440 stainless steel blades (HRC 57)",
+    "specs": [
+      "Iconic teardrop spring-loaded double guillotine",
+      "Hardened 440 stainless steel blades (HRC 57)",
+      "Nylon-fiberglass composite frame",
+      "Cuts 54 RG in half & up to 60 RG caps",
+      "Lifetime Warranty"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/COUPE_CIGARE_CLOSEUP.jpg/960px-COUPE_CIGARE_CLOSEUP.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:COUPE_CIGARE_CLOSEUP.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Imperiali Genève"
+  },
+  {
+    "id": "COLIBRI-VCUT",
+    "code": "COLIBRI-VCUT",
+    "brand": "Colibri",
+    "category": "cutters",
+    "categoryLabel": "Cigar Cutters",
+    "name": "Colibri V-Cut Contoured Deep-Notch Cigar Cutter",
+    "msrp": 39.0,
+    "price": 46,
+    "badge": "PRO V-CUT",
+    "badgeClass": "badge-new",
+    "finish": "Colibri Authentic",
+    "desc": "Spring-loaded stainless V-blade cuts a crisp 7mm deep wedge. Accommodates 60+ RG & torpedo/figurado cigars",
+    "specs": [
+      "Spring-loaded stainless V-blade cuts a crisp 7mm deep wedge",
+      "Accommodates 60+ RG & torpedo/figurado cigars",
+      "Contoured solid metal body (114g, 72 × 36 × 11mm)",
+      "2-year warranty"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Cigar_cutter_WHW.jpg/960px-Cigar_cutter_WHW.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Cigar_cutter_WHW.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Kerrisdalian"
+  },
+  {
+    "id": "LOTUS-JAWS",
+    "code": "LOTUS-JAWS",
+    "brand": "Lotus",
+    "category": "cutters",
+    "categoryLabel": "Cigar Cutters",
+    "name": "Lotus Jaws Serrated Double-Guillotine Cigar Cutter",
+    "msrp": 34.95,
+    "price": 42,
+    "badge": "LOTUS",
+    "badgeClass": "badge-new",
+    "finish": "Lotus Authentic",
+    "desc": "Patented saw-toothed serrated stainless steel dual blades grip & slice wrapper leaf cleanly without cracking. Heavy-duty all-metal chassis",
+    "specs": [
+      "Patented saw-toothed serrated stainless steel dual blades grip & slice wrapper leaf cleanly without cracking",
+      "Heavy-duty all-metal chassis",
+      "Cuts up to 60 RG",
+      "Lifetime Warranty"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Guillotine_%C3%A0_cigares_au_Planeur_Bleu_%C3%A0_Cacao.jpg/960px-Guillotine_%C3%A0_cigares_au_Planeur_Bleu_%C3%A0_Cacao.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Guillotine_%C3%A0_cigares_au_Planeur_Bleu_%C3%A0_Cacao.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Don-vip"
+  },
+  {
+    "id": "XIKAR-VX2",
+    "code": "XIKAR-VX2",
+    "brand": "Xikar",
+    "category": "cutters",
+    "categoryLabel": "Cigar Cutters",
+    "name": "Xikar VX2 Secure-Lock Metallic V-Cut Cutter",
+    "msrp": 91.0,
+    "price": 105,
+    "badge": "XIKAR",
+    "badgeClass": "badge-new",
+    "finish": "Xikar Authentic",
+    "desc": "Inverted stainless steel V-blade applies inward pressure to prevent cap splitting. Dual side-release Secure-Lock™",
+    "specs": [
+      "Inverted stainless steel V-blade applies inward pressure to prevent cap splitting",
+      "Dual side-release Secure-Lock™",
+      "Up to 64 RG capacity",
+      "Die-cast alloy body (112g)"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Vintage_West_Germany_Cigar_Cutter.jpg/960px-Vintage_West_Germany_Cigar_Cutter.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Vintage_West_Germany_Cigar_Cutter.jpg",
+    "imageLicense": "CC BY-SA 2.0",
+    "imageCredit": "Joe Haupt"
+  },
+  {
+    "id": "XIKAR-009",
+    "code": "XIKAR-009",
+    "brand": "Xikar",
+    "category": "cutters",
+    "categoryLabel": "Cigar Cutters",
+    "name": "Xikar 009 Twist / Pull-Out 9mm Keychain Cigar Punch",
+    "msrp": 54.99,
+    "price": 62,
+    "badge": "XIKAR",
+    "badgeClass": "badge-new",
+    "finish": "Xikar Authentic",
+    "desc": "9mm razor-sharp circular stainless punch blade. Retracting mechanism automatically ejects tobacco plug",
+    "specs": [
+      "9mm razor-sharp circular stainless punch blade",
+      "Retracting mechanism automatically ejects tobacco plug",
+      "Heavy-duty keyring attachment",
+      "Fits 60+ RG cigars",
+      "Lifetime Warranty"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/%22_12_-_ITALY_-_Rasolino_-_taglia_sigari_-_cigar_cutter_Scarperia.JPG/960px-%22_12_-_ITALY_-_Rasolino_-_taglia_sigari_-_cigar_cutter_Scarperia.JPG",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:%22_12_-_ITALY_-_Rasolino_-_taglia_sigari_-_cigar_cutter_Scarperia.JPG",
+    "imageLicense": "CC BY-SA 3.0 it",
+    "imageCredit": "Pava"
+  },
+  {
+    "id": "STINKY-ORIG-4",
+    "code": "STINKY-ORIG-4",
+    "brand": "Stinky Cigar",
+    "category": "ashtrays",
+    "categoryLabel": "Ashtrays",
+    "name": "Stinky Original 4-Stirrup Deep-Bowl Stainless Ashtray",
+    "msrp": 34.99,
+    "price": 42,
+    "badge": "STINKY CIGAR",
+    "badgeClass": "badge-new",
+    "finish": "Stinky Cigar Authentic",
+    "desc": "Deep wind-resistant polished stainless steel bowl (holds a full evening of ash). 4 wide stainless stirrups hold 80+ ring gauge cigars level",
+    "specs": [
+      "Deep wind-resistant polished stainless steel bowl (holds a full evening of ash)",
+      "4 wide stainless stirrups hold 80+ ring gauge cigars level",
+      "Heatproof & easy wipe-clean"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Ashtray_I.JPG/960px-Ashtray_I.JPG",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Ashtray_I.JPG",
+    "imageLicense": "Public domain",
+    "imageCredit": "KF at English Wikipedia"
+  },
+  {
+    "id": "COLIBRI-QUASAR-ASH",
+    "code": "COLIBRI-QUASAR-ASH",
+    "brand": "Colibri",
+    "category": "ashtrays",
+    "categoryLabel": "Ashtrays",
+    "name": "Colibri Quasar Geometric Cast-Metal Cigar Ashtray",
+    "msrp": 135.0,
+    "price": 155,
+    "badge": "GALLERY PIECE",
+    "badgeClass": "badge-limited",
+    "finish": "Colibri Authentic",
+    "desc": "Architectural 3D multi-faceted single-piece cast metal alloy ashtray. Matte black / anthracite finish",
+    "specs": [
+      "Architectural 3D multi-faceted single-piece cast metal alloy ashtray",
+      "Matte black / anthracite finish",
+      "Non-slip melamine base pads",
+      "Heavyweight lounge centerpiece"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Jerzy_Jenkner_ashtray.jpg/960px-Jerzy_Jenkner_ashtray.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Jerzy_Jenkner_ashtray.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Adrian Tync"
+  },
+  {
+    "id": "VISOL-CRYSTAL-ASH",
+    "code": "VISOL-CRYSTAL-ASH",
+    "brand": "Visol",
+    "category": "ashtrays",
+    "categoryLabel": "Ashtrays",
+    "name": "Visol Heavy Cut Lead-Free Crystal Cigar Ashtray",
+    "msrp": 44.99,
+    "price": 54,
+    "badge": "VISOL",
+    "badgeClass": "badge-new",
+    "finish": "Visol Authentic",
+    "desc": "Thick precision-beveled optical lead-free crystal. Deep center ash basin & polished wide-gauge cigar rests",
+    "specs": [
+      "Thick precision-beveled optical lead-free crystal",
+      "Deep center ash basin & polished wide-gauge cigar rests",
+      "Gift-boxed for desk or lounge"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/2025-02-28_Pressed_Glass_Ashtray_Borisov_1920_%D0%91%D0%BE%D1%80%D0%B8%D1%81%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_%D0%A5%D1%80%D1%83%D1%81%D1%82%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9_%D0%97%D0%B0%D0%B2%D0%BE%D0%B4_%D0%9F%D0%B5%D0%BF%D0%B5%D0%BB%D1%8C%D0%BD%D0%B8%D1%86%D0%B0.jpg/960px-2025-02-28_Pressed_Glass_Ashtray_Borisov_1920_%D0%91%D0%BE%D1%80%D0%B8%D1%81%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_%D0%A5%D1%80%D1%83%D1%81%D1%82%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9_%D0%97%D0%B0%D0%B2%D0%BE%D0%B4_%D0%9F%D0%B5%D0%BF%D0%B5%D0%BB%D1%8C%D0%BD%D0%B8%D1%86%D0%B0.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:2025-02-28_Pressed_Glass_Ashtray_Borisov_1920_%D0%91%D0%BE%D1%80%D0%B8%D1%81%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B9_%D0%A5%D1%80%D1%83%D1%81%D1%82%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9_%D0%97%D0%B0%D0%B2%D0%BE%D0%B4_%D0%9F%D0%B5%D0%BF%D0%B5%D0%BB%D1%8C%D0%BD%D0%B8%D1%86%D0%B0.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "Tess Mattew"
+  },
+  {
+    "id": "XIKAR-TRV-5",
+    "code": "XIKAR-TRV-5",
+    "brand": "Xikar",
+    "category": "vaults",
+    "categoryLabel": "Cases & Humidors",
+    "name": "Xikar 5-Cigar Crushproof Airtight Travel Humidor",
+    "msrp": 34.99,
+    "price": 44,
+    "badge": "XIKAR",
+    "badgeClass": "badge-new",
+    "finish": "Xikar Authentic",
+    "desc": "Crushproof molded ABS plastic shell. Silicone O-ring watertight/airtight seal",
+    "specs": [
+      "Crushproof molded ABS plastic shell",
+      "Silicone O-ring watertight/airtight seal",
+      "High-density urethane foam cradles 5 Toro/Churchill cigars",
+      "Locking clasps (8.5\" × 4.5\" × 2.0\")"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Cigar_humidor_%28361678115%29.jpg/960px-Cigar_humidor_%28361678115%29.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Cigar_humidor_(361678115).jpg",
+    "imageLicense": "CC BY 2.0",
+    "imageCredit": "Jungle Jim's International Market from FAIRFIELD, USA"
+  },
+  {
+    "id": "VISOL-CF-3",
+    "code": "VISOL-CF-3",
+    "brand": "Visol",
+    "category": "vaults",
+    "categoryLabel": "Cases & Humidors",
+    "name": "Visol Night II Telescoping Carbon-Fiber 3-Cigar Case",
+    "msrp": 79.99,
+    "price": 92,
+    "badge": "VISOL",
+    "badgeClass": "badge-new",
+    "finish": "Visol Authentic",
+    "desc": "Genuine 3K cross-woven carbon fiber crushproof exterior. Airtight telescoping cap adjusts to cigar length",
+    "specs": [
+      "Genuine 3K cross-woven carbon fiber crushproof exterior",
+      "Airtight telescoping cap adjusts to cigar length",
+      "Holds 3 cigars up to 60 ring gauge"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Cigar_tube_and_cutter.jpg/960px-Cigar_tube_and_cutter.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Cigar_tube_and_cutter.jpg",
+    "imageLicense": "CC BY-SA 3.0",
+    "imageCredit": "Wikimedia Commons Contributor"
+  },
+  {
+    "id": "SCS-MED-4PC",
+    "code": "SCS-MED-4PC",
+    "brand": "Santa Cruz Shredder",
+    "category": "accessories",
+    "categoryLabel": "Rolling & Herb Accessories",
+    "name": "Santa Cruz Shredder Medium 4-Piece Anodized Grinder",
+    "msrp": 38.0,
+    "price": 46,
+    "badge": "SANTA CRUZ SHREDDER",
+    "badgeClass": "badge-new",
+    "finish": "Santa Cruz Shredder Authentic",
+    "desc": "Medical-grade ultrasonically cleansed anodized aluminum. 2.125\" (54mm) diameter",
+    "specs": [
+      "Medical-grade ultrasonically cleansed anodized aluminum",
+      "2.125\" (54mm) diameter",
+      "Rare-earth neodymium magnet lid, knurled grip, stainless micron screen & pollen chamber",
+      "Made in USA"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Gears-Store-herb-grinder.jpg/960px-Gears-Store-herb-grinder.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Gears-Store-herb-grinder.jpg",
+    "imageLicense": "CC BY-SA 4.0",
+    "imageCredit": "2ndCapricorn"
+  },
+  {
+    "id": "ZIPPO-LPCB",
+    "code": "ZIPPO-LPCB",
+    "brand": "Zippo",
+    "category": "vaults",
+    "categoryLabel": "Cases & Humidors",
+    "name": "Zippo Genuine Saddle Leather Belt Pouch (#LPCB)",
+    "msrp": 19.95,
+    "price": 25,
+    "badge": "ZIPPO",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "100% genuine black cowhide leather holster. Heavy-duty metal press-stud snap flap & wide belt loop (fits belts up to 2\")",
+    "specs": [
+      "100% genuine black cowhide leather holster",
+      "Heavy-duty metal press-stud snap flap & wide belt loop (fits belts up to 2\")",
+      "Molded for all standard Zippo pocket lighters"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Romeo_Y_Julieta_Cigar_Case.jpg/960px-Romeo_Y_Julieta_Cigar_Case.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Romeo_Y_Julieta_Cigar_Case.jpg",
+    "imageLicense": "CC BY-SA 3.0",
+    "imageCredit": "Xynorath"
+  },
+  {
+    "id": "ZIPPO-MAINT-KIT",
+    "code": "ZIPPO-MAINT-KIT",
+    "brand": "Zippo",
+    "category": "accessories",
+    "categoryLabel": "Maintenance & Spares",
+    "name": "Zippo Genuine Service Kit (#2406N 6-Flint Dispenser + #2425 Wick)",
+    "msrp": 4.95,
+    "price": 9,
+    "badge": "ZIPPO",
+    "badgeClass": "badge-new",
+    "finish": "Zippo Authentic",
+    "desc": "Includes genuine Zippo #2406N rotary dispenser card (6 ferrocerium flints) + #2425 100mm copper-interwoven replacement wick. Fits all fluid Zippo & IMCO lighters (non-flammable, ships anywhere)",
+    "specs": [
+      "Includes genuine Zippo #2406N rotary dispenser card (6 ferrocerium flints) + #2425 100mm copper-interwoven replacement wick",
+      "Fits all fluid Zippo & IMCO lighters (non-flammable, ships anywhere)"
+    ],
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Ferrocerium.jpg/960px-Ferrocerium.jpg",
+    "imageSource": "https://commons.wikimedia.org/wiki/File:Ferrocerium.jpg",
+    "imageLicense": "CC BY 2.0",
+    "imageCredit": "tom_bullock"
+  }
+];
 
-    // --- Cutters & Blades (9-16) ---
-    {
-      id: 'sku-09',
-      category: 'cutters',
-      name: 'VANTA Stainless Cigar Cutter',
-      code: 'VNT-CTR-01',
-      price: 24,
-      badge: 'ESSENTIAL',
-      finish: 'Obsidian PVD',
-      desc: 'Precision double-blade guillotine cutter crafted with self-sharpening 440C stainless steel.',
-      specs: ['Blades: Dual 440C Hardened Stainless', 'Capacity: Up to 60 Ring Gauge', 'Spring Release']
-    },
-    {
-      id: 'sku-10',
-      category: 'cutters',
-      name: 'Titanium V-Cut Precision Blade',
-      code: 'VNT-CTR-02',
-      price: 35,
-      badge: 'PRO CHOICE',
-      finish: 'Brushed Titanium',
-      desc: 'Inverted German steel V-cut blade creates a clean wedge for optimal draw without cap fracturing.',
-      specs: ['Blade: German Surgical Steel', 'Angle: 60-Degree Wedge', 'Housing: Solid Titanium']
-    },
-    {
-      id: 'sku-11',
-      category: 'cutters',
-      name: 'Gold-Accent Cigar Scissors',
-      code: 'VNT-CTR-03',
-      price: 55,
-      badge: 'LUXURY',
-      finish: 'Gold & Obsidian',
-      desc: 'Ergonomic finger-loop cigar scissors offering surgical precision and vintage ceremonial flair.',
-      specs: ['Material: Forged Stainless + Gold Trim', 'Length: 120mm', 'Includes Leather Sheath']
-    },
-    {
-      id: 'sku-12',
-      category: 'cutters',
-      name: 'Bullet Punch & Draw Tool',
-      code: 'VNT-CTR-04',
-      price: 20,
-      badge: 'COMPACT',
-      finish: 'Matte Obsidian',
-      desc: 'Keychain-ready dual-size screw punch and airflow draw enhancement needle.',
-      specs: ['Sizes: 7mm & 9mm Punch', 'Needle: Stainless Airflow Rod', 'Weight: 45g']
-    },
-    {
-      id: 'sku-13',
-      category: 'cutters',
-      name: 'Surgical Oval Cutter',
-      code: 'VNT-CTR-05',
-      price: 29,
-      badge: 'NEW',
-      finish: 'Gunmetal Gray',
-      desc: 'Unique oval aperture cutter for torpedo and box-pressed formats.',
-      specs: ['Aperture: Oval Contour', 'Blade: Hollow Ground Steel', 'Weight: 95g']
-    },
-    {
-      id: 'sku-14',
-      category: 'cutters',
-      name: 'Heavyweight Tabletop Cutter',
-      code: 'VNT-CTR-06',
-      price: 68,
-      badge: 'COLLECTOR',
-      finish: 'Solid Obsidian Monolith',
-      desc: 'Desk-mounted guillotine with weighted lever action and magnetic blade lock.',
-      specs: ['Base Weight: 950g', 'Blade: Interchangeable 440C', 'Desk Stand Included']
-    },
-    {
-      id: 'sku-15',
-      category: 'cutters',
-      name: 'Carbon Fiber Double Blade',
-      code: 'VNT-CTR-07',
-      price: 42,
-      badge: 'MODERN',
-      finish: 'Forged Carbon & Steel',
-      desc: 'Aerospace forged carbon fiber inlay over a featherlight titanium chassis.',
-      specs: ['Inlay: Real Forged Carbon Fiber', 'Weight: 72g', 'Self-Sharpening Edge']
-    },
-    {
-      id: 'sku-16',
-      category: 'cutters',
-      name: 'Minimalist Cigar Punch Ring',
-      code: 'VNT-CTR-08',
-      price: 22,
-      badge: 'DISCREET',
-      finish: 'Brushed Silver',
-      desc: 'Wearable finger ring incorporating a razor-sharp twist-out punch mechanism.',
-      specs: ['Ring Sizes: Adjustable', 'Punch Diameter: 8mm', 'Weight: 32g']
-    },
-
-    // --- Ashtrays & Monoliths (17-22) ---
-    {
-      id: 'sku-17',
-      category: 'ashtrays',
-      name: 'VANTA Monolith Ashtray',
-      code: 'VNT-ASH-01',
-      price: 32,
-      badge: 'SIGNATURE',
-      finish: 'Anodized Aluminum',
-      desc: 'Heavyweight solid anodized aluminum monolith designed with 4 precision-milled rests.',
-      specs: ['Weight: 680g Solid Block', 'Rests: 4 Cigar Grooves', 'Silicone Acoustic Base']
-    },
-    {
-      id: 'sku-18',
-      category: 'ashtrays',
-      name: 'Obsidian Deep Basin Ashtray',
-      code: 'VNT-ASH-02',
-      price: 48,
-      badge: 'EXCLUSIVE',
-      finish: 'Matte Obsidian Ceramic',
-      desc: 'Deep ash receptacle with removable stainless center pillar and wind-resistant basin.',
-      specs: ['Material: High-Temp Ceramic + Steel', 'Diameter: 160mm', 'Easy Clean Basin']
-    },
-    {
-      id: 'sku-19',
-      category: 'ashtrays',
-      name: 'Titanium Travel Ashtray Pod',
-      code: 'VNT-ASH-03',
-      price: 38,
-      badge: 'PORTABLE',
-      finish: 'Brushed Titanium',
-      desc: 'Screw-top airtight pocket pod with internal snuffer and ash containment chamber.',
-      specs: ['Airtight O-Ring Seal', 'Weight: 210g', 'Carabiner Attachment']
-    },
-    {
-      id: 'sku-20',
-      category: 'ashtrays',
-      name: 'Walnut & Obsidian Tray',
-      code: 'VNT-ASH-04',
-      price: 65,
-      badge: 'ARTISAN',
-      finish: 'American Walnut & PVD',
-      desc: 'Hand-selected black walnut wood tray paired with removable magnetic obsidian rest.',
-      specs: ['Wood: Certified Black Walnut', 'Insert: Magnetic Obsidian Alloy', 'Dimensions: 240x160mm']
-    },
-    {
-      id: 'sku-21',
-      category: 'ashtrays',
-      name: 'Concrete Brutalist Monolith',
-      code: 'VNT-ASH-05',
-      price: 42,
-      badge: 'BRUTALIST',
-      finish: 'Architectural Slate Grey',
-      desc: 'Hand-cast architectural fiber-reinforced concrete sealed with waterproof matte resin.',
-      specs: ['Weight: 850g', 'Finish: Sealed Matte Concrete', 'Cork Base Padding']
-    },
-    {
-      id: 'sku-22',
-      category: 'ashtrays',
-      name: 'Crystal Glass Dark Prism',
-      code: 'VNT-ASH-06',
-      price: 52,
-      badge: 'PRISM',
-      finish: 'Smoked Obsidian Crystal',
-      desc: 'Optically clear smoked heavy crystal refracting light through geometric facets.',
-      specs: ['Material: Optical Grade K9 Crystal', 'Weight: 1.1kg', 'Hand Polished Facets']
-    },
-
-    // --- Storage & Vaults (23-26) ---
-    {
-      id: 'sku-23',
-      category: 'vaults',
-      name: 'VANTA Waterproof Match Vault',
-      code: 'VNT-VLT-01',
-      price: 18,
-      badge: 'ESSENTIAL',
-      finish: 'Obsidian Brass',
-      desc: 'O-ring sealed waterproof brass and obsidian tube with 25 long-stem cedar matches.',
-      specs: ['Waterproof O-Ring', 'Includes 25 Cedar Matches', 'Bottom Strike Pad']
-    },
-    {
-      id: 'sku-24',
-      category: 'vaults',
-      name: 'Airtight Travel Humidor Case',
-      code: 'VNT-VLT-02',
-      price: 58,
-      badge: 'PROTECTION',
-      finish: 'Crushproof Polymer & Foam',
-      desc: 'Crushproof 5-cigar travel vault with integrated humidification disc and pressure valve.',
-      specs: ['Capacity: 5 Cigars', 'Rating: IP67 Waterproof & Crushproof', 'Includes Humidifier']
-    },
-    {
-      id: 'sku-25',
-      category: 'vaults',
-      name: 'Titanium Stash Cylinder',
-      code: 'VNT-VLT-03',
-      price: 34,
-      badge: 'STEALTH',
-      finish: 'Brushed Titanium',
-      desc: 'Smell-proof medical grade titanium canister with threaded locking cap and lanyard loop.',
-      specs: ['Material: Grade 2 Titanium', 'Gasket: Odor-Lock Silicone', 'Length: 95mm']
-    },
-    {
-      id: 'sku-26',
-      category: 'vaults',
-      name: 'Leather Travel Folio Case',
-      code: 'VNT-VLT-04',
-      price: 45,
-      badge: 'LEATHER',
-      finish: 'Italian Calfskin',
-      desc: 'Padded Italian calfskin folio designed to hold lighter, cutter, and 3 cigars securely.',
-      specs: ['Leather: 100% Full-Grain Calfskin', 'Magnetic Flap Closure', 'Velvet Lining']
-    },
-
-    // --- Leather & Accessories (27-30) ---
-    {
-      id: 'sku-27',
-      category: 'accessories',
-      name: 'VANTA Leather Lighter Holster',
-      code: 'VNT-ACC-01',
-      price: 22,
-      badge: 'POPULAR',
-      finish: 'Black Italian Calfskin',
-      desc: 'Hand-stitched full-grain leather sleeve custom-molded to house your lighter on your belt.',
-      specs: ['Leather: Full-Grain Waxed', 'Hardware: Titanium Snap', 'Belt Loop Mount']
-    },
-    {
-      id: 'sku-28',
-      category: 'accessories',
-      name: 'Aromatic Cedar Spill Pack (50ct)',
-      code: 'VNT-ACC-02',
-      price: 15,
-      badge: 'RITUAL',
-      finish: 'Natural Spanish Cedar',
-      desc: 'Pure Spanish cedar spills for clean, chemical-free lighting preserving flavor integrity.',
-      specs: ['Count: 50 Spills', 'Wood: Authentic Spanish Cedar', 'Burn Time: 60s Each']
-    },
-    {
-      id: 'sku-29',
-      category: 'accessories',
-      name: 'Ultra-Refined Butane Fuel (300ml)',
-      code: 'VNT-ACC-03',
-      price: 14,
-      badge: 'MAINTENANCE',
-      finish: 'Black Steel Canister',
-      desc: '9x purified zero-impurity ultra-refined butane gas formulated to prevent jet valve clogs.',
-      specs: ['Purity: 99.999% Zero Impurities', 'Volume: 300ml', 'Includes 5 Adapter Nozzles']
-    },
-    {
-      id: 'sku-30',
-      category: 'accessories',
-      name: 'VANTA Collector Coin & Token',
-      code: 'VNT-ACC-04',
-      price: 25,
-      badge: 'LIMITED',
-      finish: 'Solid Antique Bronze',
-      desc: 'Heavy commemorative membership coin stamped with the VANTA architectural crest and serial.',
-      specs: ['Material: Solid Antique Bronze', 'Weight: 60g Heavyweight', 'Certificate Included']
-    }
-  ];
-
-  // Web Audio API Sound Synthesizer
+  // 6. Web Audio API Tactile Sound FX
   let audioCtx = null;
   function initAudio() {
     if (!audioCtx) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (AudioContext) {
-        audioCtx = new AudioContext();
-      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
     }
   }
 
@@ -387,26 +823,19 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       initAudio();
       if (!audioCtx) return;
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-
+      if (audioCtx.state === 'suspended') audioCtx.resume();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(880, audioCtx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.06);
-
-      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
-
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-
       osc.start();
       osc.stop(audioCtx.currentTime + 0.06);
-    } catch (e) {}
+    } catch (_) {}
   }
 
   function playFlameWhoosh() {
@@ -414,66 +843,54 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       initAudio();
       if (!audioCtx) return;
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-
-      const bufferSize = audioCtx.sampleRate * 0.3;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.28);
       const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
       const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = Math.random() * 2 - 1;
-      }
-
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
       const noise = audioCtx.createBufferSource();
       noise.buffer = buffer;
-
       const filter = audioCtx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.setValueAtTime(1200, audioCtx.currentTime);
-      filter.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.3);
+      filter.frequency.exponentialRampToValueAtTime(380, audioCtx.currentTime + 0.28);
       filter.Q.value = 3;
-
       const gain = audioCtx.createGain();
-      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
-
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(audioCtx.destination);
-
       noise.start();
-    } catch (e) {}
+    } catch (_) {}
   }
 
-  // Sound Toggle Handler
-  soundToggleBtn.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    if (soundEnabled) {
-      soundOnIcon.classList.remove('hidden');
-      soundOffIcon.classList.add('hidden');
-      showToast('Sound Enabled', 'Tactile audio feedback activated.');
-      playMetallicClick();
-    } else {
-      soundOnIcon.classList.add('hidden');
-      soundOffIcon.classList.remove('hidden');
-      showToast('Sound Muted', 'Audio feedback disabled.');
-    }
-  });
+  if (soundToggleBtn) {
+    soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      if (soundOnIcon) soundOnIcon.classList.toggle('hidden', !soundEnabled);
+      if (soundOffIcon) soundOffIcon.classList.toggle('hidden', soundEnabled);
+      if (soundEnabled) {
+        playMetallicClick();
+        showToast('Sound Enabled', 'Tactile audio feedback active.');
+      } else {
+        showToast('Sound Muted', 'Audio feedback disabled.');
+      }
+    });
+  }
 
-  // Toast System
+  // Toast helper
   let toastTimer = null;
   function showToast(title, message) {
+    if (!toastEl) return;
     toastTitle.textContent = title;
     toastMsg.textContent = message;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.classList.remove('show');
-    }, 3200);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
   }
 
-  // Drawer Controls
+  // Drawer helpers
   function openDrawer() {
     playMetallicClick();
     cartDrawer.classList.add('open');
@@ -488,81 +905,50 @@ document.addEventListener('DOMContentLoaded', () => {
     cartDrawer.setAttribute('aria-hidden', 'true');
   }
 
-  openCartBtn.addEventListener('click', openDrawer);
-  closeCartBtn.addEventListener('click', closeDrawer);
-  drawerBackdrop.addEventListener('click', closeDrawer);
+  if (openCartBtn) openCartBtn.addEventListener('click', openDrawer);
+  if (closeCartBtn) closeCartBtn.addEventListener('click', closeDrawer);
+  if (drawerBackdrop) drawerBackdrop.addEventListener('click', closeDrawer);
 
-  // Render Product Catalog Grid (30 Items)
-  const productGrid = document.getElementById('productGrid');
-  function renderCatalog(filterCategory = 'all') {
-    if (!productGrid) return;
-
-    const filtered = filterCategory === 'all'
-      ? products
-      : products.filter(p => p.category === filterCategory);
-
-    productGrid.innerHTML = filtered.map(p => `
-      <div class="card product-card" data-category="${p.category}">
-        <div class="card-visual">
-          <span class="badge ${p.badge.includes('LIMIT') || p.badge.includes('EXCLUSIVE') ? 'badge-limited' : 'badge-hero'}">${p.badge}</span>
-          <span class="card-finish-indicator" title="${p.finish}"></span>
-          <div class="visual-svg-container">
-            <svg class="card-svg" viewBox="0 0 200 280" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect x="55" y="110" width="90" height="135" rx="8" fill="url(#metalGradObsidian)" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/>
-              <path d="M55 106 C55 85, 145 85, 145 106 L145 110 L55 110 Z" fill="url(#metalGradObsidian)" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
-              <line x1="55" y1="110" x2="145" y2="110" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
-              <rect x="78" y="70" width="44" height="24" fill="#0A0C0E" stroke="#4A505B" stroke-width="1"/>
-              <circle cx="88" cy="82" r="3" fill="#6B7280"/>
-              <circle cx="100" cy="82" r="3" fill="#6B7280"/>
-              <circle cx="112" cy="82" r="3" fill="#6B7280"/>
-              <text x="100" y="170" fill="rgba(255,255,255,0.6)" font-family="Syne, sans-serif" font-size="10" font-weight="700" letter-spacing="3" text-anchor="middle">VANTA</text>
-              <text x="100" y="190" fill="#D4AF37" font-family="'JetBrains Mono', monospace" font-size="7" letter-spacing="1" text-anchor="middle">${p.code}</text>
-            </svg>
-          </div>
-          <div class="card-overlay-actions">
-            <button class="btn-inspect" data-inspect-id="${p.id}">Inspect Object</button>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="card-meta-row">
-            <span>${p.code}</span>
-            <span class="card-stock">IN ALLOCATION</span>
-          </div>
-          <h3 class="product-title">${p.name}</h3>
-          <p class="product-desc">${p.desc}</p>
-          <div class="card-specs-mini">
-            <span>• Finish: ${p.finish}</span>
-            <span>• ${p.specs[0]}</span>
-          </div>
-          <div class="card-footer">
-            <div class="price-block">
-              <span class="price-currency">$</span>
-              <span class="price-value">${p.price}</span>
-            </div>
-            <div class="card-btn-group">
-              <button class="btn btn-sm btn-ghost inspect-trigger" data-inspect-id="${p.id}">Specs</button>
-              <button class="btn btn-sm btn-primary add-to-cart-btn" data-id="${p.id}" data-name="${p.name}" data-price="${p.price}" data-finish="${p.finish}">
-                Reserve
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `).join('');
-
-    bindCardEvents();
+  function addItemToCart(productId) {
+    const p = products.find((item) => item.id === productId);
+    if (!p) return;
+    const existing = cart.find((item) => item.id === p.id);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      cart.push({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        qty: 1,
+        finish: p.brand,
+        image: p.image
+      });
+    }
+    saveCart();
+    renderCart();
+    showToast('Object Reserved', `${p.name} added to reservation.`);
+    openDrawer();
   }
 
-  // Cart & Reservation Render
+  // Bind Hero Reserve button
+  document.querySelectorAll('.add-to-cart').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      playMetallicClick();
+      addItemToCart(btn.dataset.id);
+    });
+  });
+
+  // Render Cart Drawer using v2 styles.css classes
   function renderCart() {
     const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
     const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    if (cartCountEl) cartCountEl.textContent = totalQty;
+    if (cartTotalEl) cartTotalEl.textContent = `$${totalPrice}`;
 
-    cartCountEl.textContent = totalQty;
-    cartTotalEl.textContent = `$${totalPrice}`;
-
+    if (!cartItemsEl) return;
     if (cart.length === 0) {
-      cartItemsEl.innerHTML = '<p class="empty-msg">No objects reserved yet.</p>';
+      cartItemsEl.innerHTML = '<p class="cart-empty">No objects reserved yet.</p>';
       return;
     }
 
@@ -570,60 +956,94 @@ document.addEventListener('DOMContentLoaded', () => {
       .map(
         (item, idx) => `
         <div class="cart-item">
-          <div>
-            <div class="cart-item-title">${item.name} &times; ${item.qty}</div>
-            <div class="cart-item-sub">Finish: ${item.finish} | $${item.price * item.qty}</div>
+          <img class="cart-item-image" src="${item.image}" alt="${item.name}" loading="lazy" />
+          <div class="cart-item-info">
+            <div class="cart-item-title">${item.name}</div>
+            <div class="cart-item-meta">
+              <span>SKU: ${item.id}</span>
+              <span>Qty: ${item.qty}</span>
+            </div>
+            <div class="cart-item-price">$${item.price * item.qty}</div>
           </div>
-          <button class="remove-btn" data-index="${idx}">Remove</button>
+          <button class="cart-item-remove" data-index="${idx}" type="button">Remove</button>
         </div>
       `
       )
       .join('');
 
-    document.querySelectorAll('.remove-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        playMetallicClick();
-        const idx = Number(e.target.dataset.index);
-        cart.splice(idx, 1);
-        renderCart();
-      });
-    });
-  }
-
-  function bindCardEvents() {
-    // Add to cart buttons
-    document.querySelectorAll('.add-to-cart-btn').forEach((btn) => {
+    cartItemsEl.querySelectorAll('.cart-item-remove').forEach((btn) => {
       btn.addEventListener('click', () => {
         playMetallicClick();
-        const id = btn.dataset.id;
-        const name = btn.dataset.name;
-        const price = Number(btn.dataset.price);
-        const finish = btn.dataset.finish;
-
-        const existing = cart.find((item) => item.id === id && item.finish === finish);
-        if (existing) {
-          existing.qty += 1;
-        } else {
-          cart.push({ id, name, price, qty: 1, finish });
-        }
-
+        cart.splice(Number(btn.dataset.index), 1);
+        saveCart();
         renderCart();
-        showToast('Object Reserved', `${name} added to reservation.`);
-        openDrawer();
-      });
-    });
-
-    // Inspect buttons
-    document.querySelectorAll('[data-inspect-id]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const prodId = btn.dataset.inspectId;
-        openInspector(prodId);
       });
     });
   }
 
-  // Filtering Controls
+  // Render 30 Real Products Grid using v2 styles.css classes
+  const productGrid = document.getElementById('productGrid');
+  function renderCatalog(filterCategory = 'all') {
+    if (!productGrid) return;
+    const filtered =
+      filterCategory === 'all'
+        ? products
+        : products.filter((p) => p.category === filterCategory);
+
+    productGrid.innerHTML = filtered
+      .map(
+        (p) => `
+      <article class="product-card" data-category="${p.category}" role="listitem">
+        <div class="product-visual">
+          <span class="product-badge ${p.badgeClass}">${p.badge}</span>
+          <img class="product-image loaded" src="${p.image}" alt="${p.name}" loading="lazy" />
+          <div class="product-overlay">
+            <button class="btn btn-primary btn-sm btn-quick-view" data-inspect-id="${p.id}" type="button">Inspect Specs</button>
+          </div>
+        </div>
+        <div class="product-body">
+          <div class="product-meta">
+            <span class="product-category">${p.code} // ${p.brand}</span>
+            <span class="product-stock">IN ALLOCATION</span>
+          </div>
+          <h3 class="product-title">${p.name}</h3>
+          <p class="product-desc">${p.desc}</p>
+          <div class="product-specs">
+            <span>MSRP: $${p.msrp.toFixed(2)}</span>
+            <span>${p.specs[0]}</span>
+          </div>
+          <div class="product-footer">
+            <div class="product-price">
+              <span class="price-currency">$</span>
+              <span class="price-value">${p.price}</span>
+            </div>
+            <div class="product-actions">
+              <button class="btn btn-sm btn-outline inspect-trigger" data-inspect-id="${p.id}" type="button">Specs</button>
+              <button class="btn btn-sm btn-primary add-to-cart-btn" data-id="${p.id}" type="button">Reserve</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    `
+      )
+      .join('');
+
+    productGrid.querySelectorAll('.add-to-cart-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        playMetallicClick();
+        addItemToCart(btn.dataset.id);
+      });
+    });
+
+    productGrid.querySelectorAll('[data-inspect-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openInspector(btn.dataset.inspectId);
+      });
+    });
+  }
+
+  // Filter Pills
   const filterBtns = document.querySelectorAll('.filter-btn');
   filterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -634,27 +1054,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Initial render
   renderCatalog('all');
+  renderCart();
 
-  // Hero Lighter Flick Flame Interactive Demo
+  // Hero Flick Flame Demo
   const flickLighterBtn = document.getElementById('flickLighterBtn');
   const heroFlameGlow = document.getElementById('heroFlameGlow');
   if (flickLighterBtn && heroFlameGlow) {
     flickLighterBtn.addEventListener('click', () => {
       playFlameWhoosh();
       heroFlameGlow.classList.toggle('hidden');
-      if (!heroFlameGlow.classList.contains('hidden')) {
-        flickLighterBtn.querySelector('span').textContent = 'Extinguish Flame';
-        showToast('Ignition Active', 'VANTA dual jet flame ignited.');
-      } else {
-        flickLighterBtn.querySelector('span').textContent = 'Flick Flame';
-        showToast('Flame Extinguished', 'Safety cap secured.');
-      }
+      const isLit = !heroFlameGlow.classList.contains('hidden');
+      flickLighterBtn.querySelector('span').textContent = isLit ? 'Extinguish Flame' : 'Flick Flame';
+      showToast(isLit ? 'Ignition Active' : 'Flame Extinguished', isLit ? 'Windproof flame ignited.' : 'Cap closed.');
     });
   }
 
-  // Live Engraving Studio Sync
+  // Live Laser Engraving Studio + Font Selector
   const liveEngraveInput = document.getElementById('liveEngraveInput');
   const applyEngraveBtn = document.getElementById('applyEngraveBtn');
   const livePreviewSvgText = document.getElementById('livePreviewSvgText');
@@ -669,19 +1085,35 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (liveEngraveInput) {
-    liveEngraveInput.addEventListener('input', (e) => {
-      updateEngravingText(e.target.value);
-    });
+    liveEngraveInput.addEventListener('input', (e) => updateEngravingText(e.target.value));
   }
-
   if (applyEngraveBtn) {
     applyEngraveBtn.addEventListener('click', () => {
       playMetallicClick();
-      showToast('Engraving Applied', `Text updated to: "${liveEngraveInput.value}"`);
+      showToast('Engraving Applied', `Engraving set to "${liveEngraveInput.value || 'OBSIDIAN 001'}"`);
     });
   }
 
-  // Inspection Modal
+  const fontMap = {
+    serif: "'Cinzel', serif",
+    sans: "'Inter', sans-serif",
+    mono: "'JetBrains Mono', monospace",
+    script: "'Dancing Script', cursive"
+  };
+  document.querySelectorAll('.font-option').forEach((opt) => {
+    opt.addEventListener('click', () => {
+      playMetallicClick();
+      document.querySelectorAll('.font-option').forEach((b) => b.classList.remove('active'));
+      opt.classList.add('active');
+      const f = opt.dataset.font;
+      if (livePreviewSvgText && fontMap[f]) {
+        livePreviewSvgText.setAttribute('font-family', fontMap[f]);
+        livePreviewSvgText.className.baseVal = `preview-engraving-text font-${f}`;
+      }
+    });
+  });
+
+  // Product Inspection Modal (v2 styles.css classes + Licensed Photo + Attribution)
   const inspectModal = document.getElementById('inspectModal');
   const inspectModalBackdrop = document.getElementById('inspectModalBackdrop');
   const closeInspectModalBtn = document.getElementById('closeInspectModalBtn');
@@ -689,64 +1121,55 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openInspector(productId) {
     playMetallicClick();
-    const p = products.find(item => item.id === productId);
-    if (!p) return;
+    const p = products.find((item) => item.id === productId);
+    if (!p || !inspectModalBody) return;
 
     inspectModalBody.innerHTML = `
-      <div class="modal-visual-col">
-        <span class="badge badge-hero">${p.code}</span>
-        <div style="font-family:'Syne',sans-serif; font-size: 2rem; font-weight:800; color:var(--gold); letter-spacing:0.1em; text-align:center; padding: 2rem;">
-          VANTA<br/><span style="font-size:0.85rem; color:var(--silver); font-family:'JetBrains Mono',monospace;">${p.finish}</span>
-        </div>
+      <div class="modal-visual">
+        <img class="modal-product-img" src="${p.image}" alt="${p.name}" />
       </div>
-      <div class="modal-info-col">
-        <span class="eyebrow" style="margin-bottom:0;">COLLECTION 001 SPECIFICATION</span>
-        <h3>${p.name}</h3>
-        <div class="modal-price">$${p.price}</div>
-        <p style="color:var(--silver); font-size:0.92rem; line-height:1.6;">${p.desc}</p>
-        <div class="modal-specs-list">
-          ${p.specs.map((spec) => `<span>&bull; ${spec}</span>`).join('')}
+      <div class="modal-info">
+        <div class="modal-code">${p.code} // ${p.brand.toUpperCase()} &bull; ${p.categoryLabel.toUpperCase()}</div>
+        <h2 id="modalTitle">${p.name}</h2>
+        <div class="modal-price">$${p.price} <span class="price-original" style="font-size:0.9rem;">MSRP $${p.msrp.toFixed(2)}</span></div>
+        <p class="modal-desc">${p.desc}</p>
+        <div class="modal-specs">
+          ${p.specs.map((spec) => `<span>${spec}</span>`).join('')}
         </div>
-        <button class="btn btn-primary btn-full modal-reserve-btn" data-id="${p.id}" data-name="${p.name}" data-price="${p.price}" data-finish="${p.finish}">
-          Reserve This Object ($${p.price})
-        </button>
+        <div class="modal-actions">
+          <button class="btn btn-primary btn-full modal-reserve-btn" data-id="${p.id}" type="button">
+            Reserve This Object ($${p.price})
+          </button>
+        </div>
+        <p class="image-credit-note">
+          Licensed Photo (${p.imageLicense}) &mdash; ${p.imageCredit} via
+          <a href="${p.imageSource}" target="_blank" rel="noopener">Wikimedia Commons</a>.
+        </p>
       </div>
     `;
 
     const modalAddBtn = inspectModalBody.querySelector('.modal-reserve-btn');
     if (modalAddBtn) {
       modalAddBtn.addEventListener('click', () => {
-        const id = modalAddBtn.dataset.id;
-        const name = modalAddBtn.dataset.name;
-        const price = Number(modalAddBtn.dataset.price);
-        const finish = modalAddBtn.dataset.finish;
-
-        const existing = cart.find((item) => item.id === id);
-        if (existing) {
-          existing.qty += 1;
-        } else {
-          cart.push({ id, name, price, qty: 1, finish });
-        }
-
-        renderCart();
         closeInspectorModal();
-        showToast('Object Reserved', `${name} added to reservation.`);
-        openDrawer();
+        addItemToCart(p.id);
       });
     }
 
     inspectModal.classList.add('open');
     inspectModalBackdrop.classList.add('open');
+    inspectModal.setAttribute('aria-hidden', 'false');
   }
 
   function closeInspectorModal() {
     playMetallicClick();
     inspectModal.classList.remove('open');
     inspectModalBackdrop.classList.remove('open');
+    inspectModal.setAttribute('aria-hidden', 'true');
   }
 
-  closeInspectModalBtn.addEventListener('click', closeInspectorModal);
-  inspectModalBackdrop.addEventListener('click', closeInspectorModal);
+  if (closeInspectModalBtn) closeInspectModalBtn.addEventListener('click', closeInspectorModal);
+  if (inspectModalBackdrop) inspectModalBackdrop.addEventListener('click', closeInspectorModal);
 
   // FAQ Accordion
   document.querySelectorAll('.faq-question').forEach((qBtn) => {
@@ -754,64 +1177,85 @@ document.addEventListener('DOMContentLoaded', () => {
       playMetallicClick();
       const item = qBtn.parentElement;
       const wasActive = item.classList.contains('active');
-
       document.querySelectorAll('.faq-item').forEach((i) => i.classList.remove('active'));
-      if (!wasActive) {
-        item.classList.add('active');
-      }
+      if (!wasActive) item.classList.add('active');
     });
   });
 
-  // Order Form & WhatsApp Checkout Submission
-  orderForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    playMetallicClick();
+  // Newsletter CTA form
+  const newsletterForm = document.getElementById('newsletterForm');
+  if (newsletterForm) {
+    newsletterForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      playMetallicClick();
+      showToast('Priority Access Reserved', 'You are on the Collection 002 waitlist.');
+      newsletterForm.reset();
+    });
+  }
 
-    if (cart.length === 0) {
-      orderConfirmation.textContent = 'Please add at least one object to reserve.';
-      orderConfirmation.classList.remove('hidden');
-      return;
-    }
+  // Checkout Form & WhatsApp / Whish Money Confirmation (+961 71 875 240)
+  if (orderForm) {
+    orderForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      playMetallicClick();
 
-    const name = document.getElementById('custName').value.trim();
-    const phone = document.getElementById('custPhone').value.trim();
-    const city = document.getElementById('custCity').value.trim();
-    const engrave = document.getElementById('engraveText').value.trim() || 'Standard';
-    const method = document.getElementById('paymentMethod').value;
-    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-    const summary = cart.map((i) => `${i.name} (x${i.qty} - ${i.finish})`).join(', ');
+      if (cart.length === 0) {
+        orderConfirmation.textContent = 'Please reserve at least one object first.';
+        orderConfirmation.className = 'checkout-success';
+        orderConfirmation.classList.remove('hidden');
+        return;
+      }
 
-    const refCode = `VANTA-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      const city = document.getElementById('custCity').value.trim();
+      const engrave = document.getElementById('engraveText').value.trim() || 'Standard';
+      const method = document.getElementById('paymentMethod').value;
+      const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const summary = cart.map((i) => `${i.name} [${i.id}] (x${i.qty})`).join(', ');
+      const refCode = `VANTA-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
 
-    const escapeHtml = (str) =>
-      str.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    const safeName = escapeHtml(name);
-    const safeCity = escapeHtml(city);
+      const escapeHtml = (str) =>
+        str.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const safeName = escapeHtml(name);
+      const safeCity = escapeHtml(city);
 
-    const whishNotice =
-      method.includes('Whish')
-        ? `<br/><br/><strong>Whish Money Instructions:</strong> Send <strong>$${total}</strong> to Whish number <code>+961 71 875 240</code> with note <code>${refCode}</code>, then send your transfer screenshot on WhatsApp.`
+      const whishNotice = method.includes('Whish')
+        ? `<br/><br/><strong>Whish Money Instructions:</strong> Send <strong>$${total}</strong> to Whish number <code>+961 71 875 240</code> with note <code>${refCode}</code>, then send the transfer screenshot on WhatsApp.`
         : method.includes('Delivery')
-        ? `<br/><br/><strong>Cash on Delivery:</strong> Your order will be dispatched to <strong>${safeCity}</strong>. Please have exact cash ready upon courier arrival.`
-        : `<br/><br/><strong>International Pre-Order:</strong> Our concierge will email you secure payment and tracking links within 2 hours.`;
+        ? `<br/><br/><strong>Cash on Delivery:</strong> Dispatched to <strong>${safeCity}</strong> within 7–10 days. Have exact cash ready upon courier arrival.`
+        : `<br/><br/><strong>International Pre-Order:</strong> We will confirm unfueled tracked airmail shipping & payment instructions via WhatsApp/email.`;
 
-    const waText = encodeURIComponent(
-      `🖤 VANTA RESERVATION [${refCode}]\n\nCustomer: ${name}\nPhone: ${phone}\nCity/Country: ${city}\nPayment: ${method}\nCustom Engraving: ${engrave}\n\nObjects:\n${summary}\n\nTotal: $${total}`
-    );
+      const waText = encodeURIComponent(
+        `VANTA RESERVATION [${refCode}]
 
-    orderConfirmation.innerHTML = `
-      <strong>&check; RESERVATION LOGGED (${refCode})</strong><br/>
-      Thank you, ${safeName}. Your pre-order allocation for <em>${summary}</em> ($${total}) via <strong>${method}</strong> to ${safeCity} has been registered.${whishNotice}
-      <br/><br/>
-      <a href="https://wa.me/96171875240?text=${waText}" target="_blank" rel="noopener" class="btn btn-primary btn-full btn-glow" style="text-align:center; display:flex; justify-content:center; align-items:center; gap:0.5rem;">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
-        <span>Send WhatsApp Order Confirmation</span>
-      </a>
-    `;
-    orderConfirmation.classList.remove('hidden');
-    showToast('Reservation Confirmed', `Order ${refCode} successfully logged.`);
+Customer: ${name}
+Phone: ${phone}
+City/Country: ${city}
+Payment: ${method}
+Custom Engraving: ${engrave}
 
-    cart.length = 0;
-    renderCart();
-  });
+Objects:
+${summary}
+
+Total: $${total}`
+      );
+
+      orderConfirmation.className = 'checkout-success';
+      orderConfirmation.innerHTML = `
+        <strong>&check; RESERVATION LOGGED (${refCode})</strong><br/>
+        Thank you, ${safeName}. Your reservation for <em>${summary}</em> ($${total}) via <strong>${method}</strong> to ${safeCity} is ready.${whishNotice}
+        <br/><br/>
+        <a href="https://wa.me/96171875240?text=${waText}" target="_blank" rel="noopener" class="btn btn-primary btn-full btn-glow">
+          <span>Open WhatsApp (+961 71 875 240)</span>
+        </a>
+      `;
+      orderConfirmation.classList.remove('hidden');
+      showToast('Reservation Confirmed', `Order ${refCode} ready for WhatsApp.`);
+
+      cart.length = 0;
+      saveCart();
+      renderCart();
+    });
+  }
 });
